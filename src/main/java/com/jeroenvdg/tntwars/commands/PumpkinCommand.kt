@@ -9,7 +9,7 @@ class PumpkinCommand : CommandHandler() {
     init {
         builder(SingleCommandBuilder("pumpkin") {
             execute { data, player ->
-                val stats = TNTWars.instance.pumpkinManager.stats
+                val stats = TNTWars.instance.giftsManager.stats
                     ?: throw CommandError("The pumpkin event is unavailable because MySQL is disabled.")
                 val rank = stats.getRank(player.uniqueId)
                 player.sendMessage(data.format("&pPumpkins destroyed: &s${stats.getTotal(player.uniqueId)} &r• Rank: &s${if (rank == 0) "Unranked" else "#$rank"}"))

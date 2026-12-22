@@ -3,7 +3,7 @@
  */
 
 plugins {
-    kotlin("jvm") version "2.3.21"
+    kotlin("jvm") version "2.5.0"
     id("com.gradleup.shadow") version "9.4.1"
     id("xyz.jpenilla.run-paper") version "2.3.1"
     `java-library`
@@ -49,13 +49,14 @@ dependencies {
     compileOnly(libs.me.clip.placeholderapi)
     compileOnly(files("libs/cubedcore-1.0-all.jar"))
     compileOnly(files("libs/events-1.0-all.jar"))
-    compileOnly("io.papermc.paper:paper-api:26.2.build.+")
+    compileOnly(files("libs/TomteGifts-all.jar"))
+    compileOnly("io.papermc.paper:paper-api:26.3.build.+")
     implementation("net.kyori:adventure-text-serializer-legacy:5.1.1")
-    compileOnly("com.github.retrooper:packetevents-spigot:2.12.1")
+    compileOnly("com.github.retrooper:packetevents-spigot:2.14.0")
     compileOnly("com.github.koca2000:NoteBlockAPI:1.7.0")
     compileOnly(libs.com.fastasyncworldedit.fastasyncworldedit.bukkit)
     compileOnly(libs.com.fastasyncworldedit.fastasyncworldedit.core)
-    compileOnly(group = "me.libraryaddict.disguises", name = "libsdisguises", version = "26.9.26")
+    compileOnly(group = "me.libraryaddict.disguises", name = "libsdisguises", version = "26.11.10")
 }
 
 group = "com.jeroenvdg"

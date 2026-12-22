@@ -5,16 +5,18 @@ import com.jeroenvdg.tntwars.game.Team
 import com.jeroenvdg.tntwars.managers.mapManager.ActiveMap
 import com.jeroenvdg.tntwars.managers.mapManager.RegionType
 import com.sk89q.worldedit.math.BlockVector3
+import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.block.BlockFace
+import se.tomte.gift.GiftPlugin
 import kotlin.random.Random
+import kotlin.random.asJavaRandom
 
-class PumpkinSpawner {
-    fun spawn(map: ActiveMap, perTeam: Int, pumpkins: EventPumpkins) {
+class GiftsSpawner {
+    fun spawn(map: ActiveMap, perTeam: Int) {
         val world = map.managedWorld.world ?: return
         val protected = map.getMapData().regions.filter { it.type == RegionType.Protected || it.type == RegionType.Wall }
         val spawns = map.spawns.values.flatten()
-        val pumpkinTypes = listOf(Material.PUMPKIN, Material.JACK_O_LANTERN, Material.CARVED_PUMPKIN)
 
         for (team in listOf(Team.Red, Team.Blue)) {
             val region = map.teamRegions[team] ?: continue
@@ -65,9 +67,8 @@ class PumpkinSpawner {
                     if (isFlat) break // Skip flat surfaces, keep edges/cliffs/staircases
 
                     // Spawn a random type of pumpkin
-                    val pumpkinType = pumpkinTypes.random()
-                    block.setType(pumpkinType, false)
-                    pumpkins.add(BlockVector3.at(x, y, z), team)
+                    val location = Location(world,x + 0.5, y + 0.0, z + 0.5)
+                    GiftPlugin.instance.gifts.animator.spawn(location,Random.nextInt(0, 360).toFloat(), 1f)
                     placed++
                     break
                 }

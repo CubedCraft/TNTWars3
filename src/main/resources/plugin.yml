@@ -3,8 +3,8 @@ version: ${version}
 author: Jeroeno_Boy
 description: The Minecraft TNTWars Plugin
 main: com.jeroenvdg.tntwars.TNTWars
-api-version: '26.2'
-depend: [FastAsyncWorldEdit, packetevents, Events, LibsDisguises, NoteBlockAPI]
+api-version: '26.3'
+depend: [FastAsyncWorldEdit, packetevents, Events, LibsDisguises, NoteBlockAPI, TomteGifts]
 softdepend: [PlaceholderAPI, cubedcore]
 commands:
   game:

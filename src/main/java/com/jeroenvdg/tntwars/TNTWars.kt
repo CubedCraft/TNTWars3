@@ -46,7 +46,7 @@ class TNTWars : JavaPlugin() {
     lateinit var boosterManager: BoosterManager private set
     lateinit var achievementManager: AchievementsManager private set
     lateinit var replayManager: ReplayManager private set
-    lateinit var pumpkinManager: PumpkinManager private set
+    lateinit var giftsManager: GiftsManager private set
     lateinit var musicManager: MusicManager private set
 
     private var placeholderAPI: PlaceholderAPI? = null
@@ -90,7 +90,7 @@ class TNTWars : JavaPlugin() {
         boosterManager = BoosterManager()
         achievementManager = AchievementsManager()
         replayManager = ReplayManager(this)
-        pumpkinManager = PumpkinManager(this)
+        giftsManager = GiftsManager(this)
 
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             placeholderAPI = PlaceholderAPI(this)
@@ -99,6 +99,10 @@ class TNTWars : JavaPlugin() {
 
         check(server.pluginManager.isPluginEnabled("NoteBlockAPI") && NoteBlockAPI.getAPI() != null) {
             "NoteBlockAPI must be enabled before TNTWars can initialize music."
+        }
+
+        check(server.pluginManager.isPluginEnabled("TomteGifts")) {
+            "TomteGifts must be enabled before TNTWars can initialize presents."
         }
 
         musicManager = MusicManager(this)
@@ -158,7 +162,7 @@ class TNTWars : JavaPlugin() {
     }
 
     override fun onDisable() {
-        if (::pumpkinManager.isInitialized) pumpkinManager.dispose()
+        if (::giftsManager.isInitialized) giftsManager.dispose()
         if (::musicManager.isInitialized) {
             musicManager.unload()
         }

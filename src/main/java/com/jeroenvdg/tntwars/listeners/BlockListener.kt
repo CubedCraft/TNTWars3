@@ -6,35 +6,27 @@ import com.jeroenvdg.tntwars.game.Team
 import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.getOwner
 import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.getOwnership
 import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.setOwnership
-import com.jeroenvdg.tntwars.listeners.OwnershipData
 import com.jeroenvdg.tntwars.managers.mapManager.ActiveMap
 import com.jeroenvdg.minigame_utilities.intersects
 import com.sk89q.worldedit.bukkit.BukkitAdapter
 import com.sk89q.worldedit.math.BlockVector3
 import com.sk89q.worldedit.regions.CuboidRegion
-import io.papermc.paper.registry.keys.SulfurCubeArchetypeKeys
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Location
 import org.bukkit.Material
-import org.bukkit.Registry
 import org.bukkit.block.Block
 import org.bukkit.block.data.type.TNT
 import org.bukkit.entity.EntityType
-import org.bukkit.entity.Item
-import org.bukkit.entity.SulfurCube
 import org.bukkit.entity.WindCharge
 import org.bukkit.entity.TNTPrimed
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.block.*
-import org.bukkit.event.entity.CreatureSpawnEvent
 import org.bukkit.event.entity.EntityChangeBlockEvent
 import org.bukkit.event.entity.EntityExplodeEvent
-import org.bukkit.event.entity.EntitySpawnEvent
 import org.bukkit.event.entity.ExplosionPrimeEvent
-import org.bukkit.inventory.ItemStack
 import org.bukkit.util.Vector
 
 class BlockListener : Listener {
@@ -200,14 +192,12 @@ class BlockListener : Listener {
     private fun onEntityExplosionProcessed(event: EntityExplodeEvent) {
         if (!GameManager.instance.isGameWorld(event.entity.world)) return
         val ownership = (event.entity as? TNTPrimed)?.getOwnership()
-        TNTWars.instance.pumpkinManager.onBlocksDestroyed(event.blockList(), ownership)
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     private fun onBlockExplosionProcessed(event: BlockExplodeEvent) {
         val ownership = tntExplosionOwners.remove(event)
         if (event.isCancelled || !GameManager.instance.isGameWorld(event.block.world)) return
-        TNTWars.instance.pumpkinManager.onBlocksDestroyed(event.blockList(), ownership)
     }
 
     private fun isBlockInRegion(location: Location, map: ActiveMap): Boolean {
