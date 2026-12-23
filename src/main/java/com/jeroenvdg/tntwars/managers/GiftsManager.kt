@@ -1,15 +1,22 @@
 package com.jeroenvdg.tntwars.managers
 
+import com.destroystokyo.paper.event.server.ServerTickStartEvent
 import com.jeroenvdg.minigame_utilities.Textial
 import com.jeroenvdg.minigame_utilities.Textial.Companion.deserialize
+import com.jeroenvdg.minigame_utilities.intersects
 import com.jeroenvdg.tntwars.EventBus
 import com.jeroenvdg.tntwars.TNTWars
+import com.jeroenvdg.tntwars.game.GameManager
 import com.jeroenvdg.tntwars.game.Team
+import com.jeroenvdg.tntwars.listeners.OwnershipData
 import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.getOwner
 import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.getOwnership
 import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.setOwner
+import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.setGiftOwnership
+import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.isGiftTnt
 import com.jeroenvdg.tntwars.managers.mapManager.ActiveMap
 import com.jeroenvdg.tntwars.misc.GiftsSpawner
+import com.jeroenvdg.tntwars.misc.ItemDeserialization
 import com.jeroenvdg.tntwars.player.PlayerManager
 import com.jeroenvdg.tntwars.services.pumpkins.HikariPumpkinStatsService
 import com.sk89q.worldedit.math.BlockVector3
@@ -25,6 +32,7 @@ import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.Particle
 import org.bukkit.Sound
+import org.bukkit.SoundCategory
 import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
@@ -32,14 +40,19 @@ import org.bukkit.block.data.type.Fire
 import org.bukkit.boss.BarColor
 import org.bukkit.boss.BarStyle
 import org.bukkit.boss.BossBar
+import org.bukkit.configuration.ConfigurationSection
+import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Entity
 import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Player
 import org.bukkit.entity.TNTPrimed
 import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
+import org.bukkit.event.entity.ExplosionPrimeEvent
 import org.bukkit.event.HandlerList
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.inventory.ItemStack
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import org.bukkit.scheduler.BukkitTask
@@ -47,11 +60,13 @@ import org.bukkit.util.Vector
 import se.tomte.gift.GiftPlugin
 import se.tomte.gift.gift.GiftGroup
 import se.tomte.gift.tnt_framework.TNTEffect
+import java.io.File
 import java.util.*
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 class GiftsManager(private val plugin: TNTWars) : Listener {
     val stats = plugin.services.getServiceOptional(HikariPumpkinStatsService::class.java)
@@ -69,12 +84,29 @@ class GiftsManager(private val plugin: TNTWars) : Listener {
         }
         EventBus.onMapChanged += ::handleMapChanged
         plugin.addEventListener(this)
-        GiftPlugin.instance.gifts.condition = {player, gift -> print("test");PlayerManager.instance.get(player)!!.team.isGameTeam }
+        //GiftPlugin.instance.gifts.condition = {player, gift -> print("test");PlayerManager.instance.get(player)!!.team.isGameTeam }
+        GiftPlugin.instance.gifts.condition = { player, _ ->
+            val hasSpace = player.inventory.firstEmpty() != -1
+            val isGameTeam =
+                PlayerManager.instance.get(player)?.team?.isGameTeam == true
+
+            if (!hasSpace) {
+                player.sendMessage("§c§lYour Inventory is full!")
+            }
+
+            hasSpace && isGameTeam
+        }
+
+        GiftPlugin.instance.gifts.onGiftOpen = { player, gift ->
+            onBlockBreak(player, gift)
+        }
+
         GiftPlugin.instance.gifts.onGiftOpen = {player, gift -> onBlockBreak(player, gift) }
         TNTTypes.addAll()
     }
 
     private fun handleMapChanged(map: ActiveMap) {
+        TNTTypes.active.clear()
         GiftPlugin.instance.gifts.animator.removeAll()
         roundTotals.clear()
         clearNotifications()
@@ -105,13 +137,119 @@ class GiftsManager(private val plugin: TNTWars) : Listener {
         notifications.keys.toList().forEach(::removeNotification)
     }
 
-    private fun onBlockBreak(player: Player, group: GiftGroup) = player.sendMessage(deserialize("&7Test"))
+
+    /**
+     * All logic pertaining to opening the gift
+     */
+    private fun onBlockBreak(player: Player, group: GiftGroup) {
+        val reward = getGiftLoottable()
+
+        player.playSound(
+            player,
+            Sound.ENTITY_PLAYER_LEVELUP,
+            SoundCategory.MASTER,
+            100.0f,
+            1.0f
+        )
+
+        val leftovers = player.inventory.addItem(reward)
+
+        leftovers.values.forEach { item ->
+            player.world.dropItemNaturally(player.location, item)
+        }
+
+        player.sendMessage(
+            Component.text("You earned a ", NamedTextColor.GREEN)
+                .append(reward.displayName())
+                .append(Component.text("!", NamedTextColor.GREEN))
+        )
+    }
+    /**
+     * Roll chances for the gift lootable
+     */
+    private fun getGiftLoottable(): ItemStack {
+        val file = File(plugin.dataFolder, "config.yml")
+
+        val config = YamlConfiguration().apply {
+            load(file)
+        }
+
+        val loottable = checkNotNull(
+            config.getConfigurationSection("loottable")
+        ) {
+            "Missing loottable section in ${file.absolutePath}"
+        }
+
+        val entries = loottable.getKeys(false).map { key ->
+            checkNotNull(loottable.getConfigurationSection(key)) {
+                "Invalid loottable entry: $key"
+            }
+        }.filter {
+            val chance = it.getDouble("chance")
+            chance.isFinite() && chance > 0.0
+        }
+
+        check(entries.isNotEmpty()) {
+            "The loottable contains no entries with positive chances!"
+        }
+
+        val totalWeight = entries.sumOf {
+            it.getDouble("chance")
+        }
+
+        var roll = Random.nextDouble(totalWeight)
+
+        for (entry in entries) {
+            roll -= entry.getDouble("chance")
+
+            if (roll < 0.0) {
+                val data = checkNotNull(entry.getConfigurationSection("data")) {
+                    "Missing data in ${entry.currentPath}"
+                }
+
+                return deserializeGift(data)
+            }
+        }
+
+        val data = checkNotNull(
+            entries.last().getConfigurationSection("data")
+        ) {
+            "Missing data in the last loottable entry"
+        }
+
+        return deserializeGift(data)
+    }
+
+    private fun deserializeGift(data: ConfigurationSection): ItemStack {
+        val id = data.getString("id")
+            ?: error("Gift is missing its item ID")
+
+        val count = data.getInt("count", 1)
+
+        val components = data.getConfigurationSection("components")
+
+        val input = if (components != null) {
+            val componentData = components.getKeys(false)
+                .joinToString(",") { key ->
+                    "$key=${ItemDeserialization.toSnbt(components.get(key))}"
+                }
+
+            "$id[$componentData]"
+        } else {
+            id
+        }
+
+        return Bukkit.getItemFactory().createItemStack(input).apply {
+            amount = count
+        }
+    }
 
     @EventHandler
     private fun onPlayerQuit(event: PlayerQuitEvent) = removeNotification(event.player.uniqueId)
 
     fun dispose() {
         disposed = true
+        TNTTypes.active.clear()
         EventBus.onMapChanged -= ::handleMapChanged
         HandlerList.unregisterAll(this)
         groups.clear()
@@ -119,12 +257,103 @@ class GiftsManager(private val plugin: TNTWars) : Listener {
         clearNotifications()
     }
 
+    @EventHandler
+    private fun onGiftTick(event: ServerTickStartEvent) {
+        TNTTypes.active.entries.removeIf { (tnt, effect) ->
+            if (!tnt.isValid || tnt.isDead) return@removeIf true
+            effect.perTick(tnt)
+            false
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    private fun onGiftPrime(event: ExplosionPrimeEvent) {
+        val tnt = event.entity as? TNTPrimed ?: return
+        val effect = TNTTypes.active.remove(tnt) ?: return
+        val map = GameManager.instance.currentMap ?: return
+        val location = tnt.location
+        Bukkit.getScheduler().runTask(plugin, Runnable {
+            if (disposed || GameManager.instance.currentMap !== map || map.gracePeriodActive) return@Runnable
+            effect.onExplosion(location, tnt)
+        })
+    }
+
     private data class Notification(val bar: BossBar, val hideTask: BukkitTask)
 
     private val Block.position get() = BlockVector3.at(x, y, z)
 }
 
-private object TNTTypes {
+internal object TNTTypes {
+    val active = HashMap<TNTPrimed, TNTEffect>()
+
+    private abstract class GiftEffect : TNTEffect() {
+        final override fun onCreate(tntPrimed: TNTPrimed) {
+            if (GameManager.instance.isGameWorld(tntPrimed.world)) {
+                // TomteGifts passes only the igniter to its delayed callback. Take over
+                // these charges so each effect fires once with the actual TNT, even for dispensers.
+                GiftPlugin.instance.tnt.manager.trackedTNT.remove(tntPrimed)
+                if (!tntPrimed.isGiftTnt()) tntPrimed.setGiftOwnership(tntPrimed.getOwnership())
+                active[tntPrimed] = this
+            }
+            configure(tntPrimed)
+        }
+
+        abstract fun configure(tntPrimed: TNTPrimed)
+    }
+
+    private fun ownershipOf(origin: Entity?): OwnershipData? {
+        if (origin is Player) {
+            return OwnershipData(origin.uniqueId.toString(), PlayerManager.instance.get(origin)?.team)
+        }
+        return origin?.getOwnership()
+    }
+
+    fun protectsTerrain(location: Location, ownership: OwnershipData?): Boolean {
+        val map = GameManager.instance.currentMap ?: return true
+        if (map.managedWorld.world != location.world || ownership?.team?.isGameTeam != true) return true
+        val block = location.toBlockLocation()
+        return isOwnIsland(block, ownership) || map.protectedRegions.any { it.region?.intersects(block) == true }
+    }
+
+    private fun isOwnIsland(
+        location: Location,
+        ownership: OwnershipData?
+    ): Boolean {
+        val team = ownership?.team ?: return false
+
+        return GameManager.instance.activeMap
+            .teamRegions[team]
+            ?.intersects(location) == true
+    }
+
+    private fun inheritOwnership(
+        tnt: TNTPrimed,
+        origin: Entity?,
+        ownership: OwnershipData? = ownershipOf(origin)
+    ) {
+        tnt.setGiftOwnership(ownership)
+        tnt.source = if (origin is TNTPrimed) origin.source else origin
+    }
+
+    private fun canDamage(
+        target: LivingEntity,
+        ownership: OwnershipData?
+    ): Boolean {
+        if (target !is Player) return true
+
+        val user = PlayerManager.instance.get(target) ?: return false
+
+        if (user.team.isSpectatorTeam) return false
+
+        // The original placer can always damage themselves.
+        if (ownership?.owner == target.uniqueId.toString()) {
+            return true
+        }
+
+        // Prevent friendly fire.
+        return ownership?.team == null || user.team != ownership.team
+    }
+
     fun addAll() {
         val manager = GiftPlugin.instance.tnt.manager
 
@@ -138,7 +367,7 @@ private object TNTTypes {
         manager.addEffect(DoomsdayPulseEffect)
     }
 
-    private val LightningEffect = object : TNTEffect() {
+    private val LightningEffect = object : GiftEffect() {
         override val key: String
             get() = "lightning"
         override val tntName: Component
@@ -146,7 +375,7 @@ private object TNTTypes {
         override val tntMaterial: Material
             get() = Material.RESIN_BRICKS
 
-        override fun onCreate(tntPrimed: TNTPrimed) {
+        override fun configure(tntPrimed: TNTPrimed) {
             tntPrimed.yield = 8f
         }
 
@@ -161,7 +390,7 @@ private object TNTTypes {
         }
     }
 
-    private val ClusterEffect = object : TNTEffect() {
+    private val ClusterEffect = object : GiftEffect() {
         override val key: String
             get() = "cluster"
         override val tntName: Component
@@ -169,7 +398,7 @@ private object TNTTypes {
         override val tntMaterial: Material
             get() = Material.CHISELED_RESIN_BRICKS
 
-        override fun onCreate(tntPrimed: TNTPrimed) {
+        override fun configure(tntPrimed: TNTPrimed) {
             tntPrimed.yield = 4.5f
         }
 
@@ -187,13 +416,13 @@ private object TNTTypes {
                     sub.fuseTicks = 25 + (i * 2)
                     sub.yield = 3.2f
                     sub.velocity = velocity
-                    sub.source = origin
+                    inheritOwnership(sub, origin)
                 }
             }
         }
     }
 
-    private val FireEffect = object : TNTEffect() {
+    private val FireEffect = object : GiftEffect() {
         override val key: String
             get() = "fire"
         override val tntName: Component
@@ -205,8 +434,12 @@ private object TNTTypes {
         override fun onExplosion(location: Location, origin: Entity?) {
             val world = location.world ?: return
             val radius = 4
+            val map = GameManager.instance.currentMap ?: return
+            val ownership = ownershipOf(origin)
+            if (protectsTerrain(location, ownership)) return
 
             Bukkit.getScheduler().runTaskLater(TNTWars.instance, Runnable {
+                if (GameManager.instance.currentMap !== map || map.gracePeriodActive) return@Runnable
                 val centerX = location.blockX
                 val centerY = location.blockY
                 val centerZ = location.blockZ
@@ -220,7 +453,8 @@ private object TNTTypes {
                             }
 
                             val below = block.getRelative(BlockFace.DOWN)
-                            if (below.type.isSolid && below.type.isOccluding) {
+                            if (below.type.isSolid && below.type.isOccluding &&
+                                !protectsTerrain(block.location, ownership) && !protectsTerrain(below.location, ownership)) {
                                 block.type = Material.FIRE
                             }
                         }
@@ -231,13 +465,13 @@ private object TNTTypes {
 
         override fun perTick(tntPrimed: TNTPrimed) {}
 
-        override fun onCreate(tntPrimed: TNTPrimed) {
+        override fun configure(tntPrimed: TNTPrimed) {
             tntPrimed.yield = 5f
         }
     }
 
-    private val InfernoEffect = object : TNTEffect() {
-        var owner: String? = null
+    private val InfernoEffect = object : GiftEffect() {
+
 
         override val key: String
             get() = "inferno"
@@ -247,15 +481,9 @@ private object TNTTypes {
         override val tntMaterial: Material
             get() = Material.REPEATING_COMMAND_BLOCK
 
-        init {
-            doDefaultExplosion = false
-        }
-
-        override fun onCreate(tntPrimed: TNTPrimed) {
+        override fun configure(tntPrimed: TNTPrimed) {
             tntPrimed.yield = 5f
             tntPrimed.isGlowing = true
-
-            owner = tntPrimed.getOwner()
         }
 
         override fun perTick(tntPrimed: TNTPrimed) {
@@ -280,6 +508,9 @@ private object TNTTypes {
             val world = location.world ?: return
             val center = location.clone().add(0.5, 0.5, 0.5)
 
+            val ownership = ownershipOf(origin)
+            val map = GameManager.instance.currentMap ?: return
+
             // Immediate shockwave ring + rising ember burst
             spawnParticleRing(world, center, radius = 3.5, points = 48, particle = Particle.FLAME, speed = 0.08)
             spawnParticleRing(world, center.clone().add(0.0, 0.4, 0.0), radius = 2.0, points = 32, particle = Particle.LAVA, speed = 0.05)
@@ -293,7 +524,7 @@ private object TNTTypes {
             var spawned = 0
             var taskId = -1
             taskId = Bukkit.getScheduler().runTaskTimer(TNTWars.instance, Runnable {
-                if (spawned >= totalTnt) {
+                if (spawned >= totalTnt || GameManager.instance.currentMap !== map || map.gracePeriodActive) {
                     Bukkit.getScheduler().cancelTask(taskId)
                     return@Runnable
                 }
@@ -310,14 +541,14 @@ private object TNTTypes {
 
                 val spawnLoc = center.clone().add(cos(spinAngle) * 0.35, 0.35, sin(spinAngle) * 0.35)
                 val subTnt = world.spawn(spawnLoc, TNTPrimed::class.java) { primed ->
+                    inheritOwnership(primed, origin, ownership)
                     GiftPlugin.instance.tnt.manager.trackTNT("fire", primed)
 
-                    if (owner != null) primed.setOwner(owner!!)
+                    //if (owner != null) primed.setOwner(owner!!)
 
                     primed.fuseTicks = 35 + (spawned % 25)
                     primed.yield = 5f
                     primed.velocity = velocity
-                    primed.source = origin
                 }
 
                 spawnFountainBurst(world, spawnLoc, spinAngle, spawned)
@@ -373,7 +604,7 @@ private object TNTTypes {
         }
     }
 
-    private val ChemicalEffect = object : TNTEffect() {
+    private val ChemicalEffect = object : GiftEffect() {
         override val key: String
             get() = "chemical"
         override val tntName: Component
@@ -382,7 +613,7 @@ private object TNTTypes {
         override val tntMaterial: Material
             get() = Material.CHAIN_COMMAND_BLOCK
 
-        override fun onCreate(tntPrimed: TNTPrimed) {
+        override fun configure(tntPrimed: TNTPrimed) {
             tntPrimed.yield = 4.5f
         }
 
@@ -409,6 +640,7 @@ private object TNTTypes {
             val world = location.world ?: return
             val center = location.clone().add(0.5, 0.5, 0.5)
 
+            val ownership = ownershipOf(origin)
             val cloudRadius = 5.5
             val durationTicks = 80L
             val tickInterval = 4L
@@ -448,6 +680,7 @@ private object TNTTypes {
                 world.getNearbyEntities(center, cloudRadius, 3.5, cloudRadius)
                     .filterIsInstance<LivingEntity>()
                     .forEach { target ->
+                        if (!canDamage(target, ownership)) return@forEach
                         if (target.location.distanceSquared(center) <= cloudRadius * cloudRadius) {
 
                             if (origin != null) {
@@ -482,7 +715,7 @@ private object TNTTypes {
         }
     }
 
-    private val DoomsdayEffect = object : TNTEffect() {
+    private val DoomsdayEffect = object : GiftEffect() {
         override val key: String
             get() = "doomsday"
         override val tntName: Component
@@ -491,7 +724,7 @@ private object TNTTypes {
         override val tntMaterial: Material
             get() = Material.TEST_BLOCK
 
-        override fun onCreate(tntPrimed: TNTPrimed) {
+        override fun configure(tntPrimed: TNTPrimed) {
             tntPrimed.yield = 18f
             tntPrimed.isGlowing = true
 
@@ -545,17 +778,20 @@ private object TNTTypes {
                     primed.fuseTicks = if (isSilo) 28 + i else 45 + (i * 3)
                     primed.yield = if (isSilo) 9f else 6f
                     primed.velocity = velocity
-                    primed.source = origin
+                    inheritOwnership(primed, origin)
                     GiftPlugin.instance.tnt.manager.trackTNT(key, primed)
                 }
             }
 
             val ashDust = Particle.DustOptions(Color.fromRGB(60, 60, 60), 2.5f)
             val fireDust = Particle.DustOptions(Color.fromRGB(255, 80, 0), 2.2f)
+            val ownership = ownershipOf(origin)
+            val map = GameManager.instance.currentMap ?: return
             val waveRadii = listOf(8.0, 16.0, 26.0, 36.0, 46.0)
 
             waveRadii.forEachIndexed { index, r ->
                 Bukkit.getScheduler().runTaskLater(TNTWars.instance, Runnable {
+                    if (GameManager.instance.currentMap !== map || map.gracePeriodActive) return@Runnable
                     val points = (r * 1.5).toInt().coerceIn(16, 72)
                     for (i in 0 until points) {
                         val theta = (2.0 * PI * i) / points
@@ -573,14 +809,16 @@ private object TNTTypes {
                     for (b in 0 until blastCount) {
                         val theta = (2.0 * PI * b) / blastCount
                         val blastLoc = center.clone().add(cos(theta) * r, 0.0, sin(theta) * r)
-                        world.createExplosion(blastLoc, 6.0f, true, true, origin)
+                        val canBreak = !protectsTerrain(blastLoc, ownership)
+                        val strength = if (canBreak && map.tntStrength >= 0) map.tntStrength else 6.0f
+                        world.createExplosion(blastLoc, strength, canBreak, canBreak, origin)
                     }
                 }, (index * 4L) + 1L)
             }
         }
     }
 
-    private val DoomsdaySiloEffect = object : TNTEffect() {
+    private val DoomsdaySiloEffect = object : GiftEffect() {
         override val key: String
             get() = "doomsday_silo"
         override val tntName: Component
@@ -589,7 +827,7 @@ private object TNTTypes {
         override val tntMaterial: Material
             get() = Material.TEST_INSTANCE_BLOCK
 
-        override fun onCreate(tntPrimed: TNTPrimed) {
+        override fun configure(tntPrimed: TNTPrimed) {
             tntPrimed.yield = 1f
         }
 
@@ -603,6 +841,7 @@ private object TNTTypes {
         override fun onExplosion(location: Location, origin: Entity?) {
             val world = location.world ?: return
             val center = location.clone().add(0.5, 0.5, 0.5)
+            val ownership = ownershipOf(origin)
             val radius = 14.0
             val radiusSq = radius * radius
 
@@ -612,6 +851,7 @@ private object TNTTypes {
             world.getNearbyEntities(center, radius, radius, radius)
                 .filterIsInstance<LivingEntity>()
                 .forEach { target ->
+                    if (!canDamage(target, ownership)) return@forEach
                     val distSq = target.location.distanceSquared(center)
                     if (distSq <= radiusSq && distSq > 0.01) {
                         val away = target.location.toVector().subtract(center.toVector()).normalize()
@@ -642,14 +882,14 @@ private object TNTTypes {
                     primed.fuseTicks = 30 + (i * 2)
                     primed.yield = 3.2f
                     primed.velocity = velocity
-                    primed.source = origin
+                    inheritOwnership(primed, origin)
                     GiftPlugin.instance.tnt.manager.trackTNT("cluster", primed)
                 }
             }
         }
     }
 
-    private val DoomsdayPulseEffect = object : TNTEffect() {
+    private val DoomsdayPulseEffect = object : GiftEffect() {
         override val key: String
             get() = "doomsday_pulse"
         override val tntName: Component
@@ -658,7 +898,7 @@ private object TNTTypes {
         override val tntMaterial: Material
             get() = Material.TEST_INSTANCE_BLOCK
 
-        override fun onCreate(tntPrimed: TNTPrimed) {
+        override fun configure(tntPrimed: TNTPrimed) {
             tntPrimed.yield = 6.5f
         }
 
@@ -691,7 +931,7 @@ private object TNTTypes {
                     primed.fuseTicks = 24 + (i * 3)
                     primed.yield = 3.2f
                     primed.velocity = velocity
-                    primed.source = origin
+                    inheritOwnership(primed, origin)
                     GiftPlugin.instance.tnt.manager.trackTNT("cluster", primed)
                 }
             }

@@ -74,3 +74,57 @@ itemSelector:
     - SAND
     - TRAP_DOOR
     - SHEARS
+
+# Gifts update
+loottable:
+  0: # 4 dispensers, 16 Fire TNT each
+    data: {Slot: 0b, id: "minecraft:dispenser", count: 4, components: {"minecraft:custom_name": {italic: 0b, text: "Fire TNT Dispenser", bold: 1b, color: "red"}, "minecraft:container": [{slot: 0, item: {id: "minecraft:tnt", count: 16, components: {"minecraft:item_model": "minecraft:command_block", "minecraft:custom_name": {italic: 0b, text: "Flame TNT", bold: 1b, color: "red"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "fire"}}}}}]}}
+    chance: 0.12
+
+  1: # 8 dispensers, 16 Fire TNT each
+    data: {Slot: 0b, id: "minecraft:dispenser", count: 8, components: {"minecraft:custom_name": {italic: 0b, text: "Fire TNT Dispenser", bold: 1b, color: "red"}, "minecraft:container": [{slot: 0, item: {id: "minecraft:tnt", count: 16, components: {"minecraft:item_model": "minecraft:command_block", "minecraft:custom_name": {italic: 0b, text: "Flame TNT", bold: 1b, color: "red"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "fire"}}}}}]}}
+    chance: 0.11
+
+  2: # 16 dispensers, 16 Fire TNT each
+    data: {Slot: 0b, id: "minecraft:dispenser", count: 16, components: {"minecraft:custom_name": {italic: 0b, text: "Fire TNT Dispenser", bold: 1b, color: "red"}, "minecraft:container": [{slot: 0, item: {id: "minecraft:tnt", count: 16, components: {"minecraft:item_model": "minecraft:command_block", "minecraft:custom_name": {italic: 0b, text: "Flame TNT", bold: 1b, color: "red"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "fire"}}}}}]}}
+    chance: 0.07
+
+  3: # 4 dispensers, 8 Chemical TNT each
+    data: {Slot: 0b, id: "minecraft:dispenser", count: 4, components: {"minecraft:custom_name": {italic: 0b, text: "Chemical TNT Dispenser", bold: 1b, color: "green"}, "minecraft:container": [{slot: 0, item: {id: "minecraft:tnt", count: 8, components: {"minecraft:item_model": "minecraft:chain_command_block", "minecraft:custom_name": {italic: 0b, text: "Chemical TNT", bold: 1b, color: "green"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "chemical"}}}}}]}}
+    chance: 0.17
+
+  4: # 8 dispensers, 8 Chemical TNT each
+    data: {Slot: 0b, id: "minecraft:dispenser", count: 8, components: {"minecraft:custom_name": {italic: 0b, text: "Chemical TNT Dispenser", bold: 1b, color: "green"}, "minecraft:container": [{slot: 0, item: {id: "minecraft:tnt", count: 8, components: {"minecraft:item_model": "minecraft:chain_command_block", "minecraft:custom_name": {italic: 0b, text: "Chemical TNT", bold: 1b, color: "green"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "chemical"}}}}}]}}
+    chance: 0.06
+
+  5: # 4 dispensers, 8 Lightning TNT each
+    data: {Slot: 0b, id: "minecraft:dispenser", count: 4, components: {"minecraft:custom_name": {italic: 0b, text: "Lightning TNT Dispenser", bold: 1b, color: "aqua"}, "minecraft:container": [{slot: 0, item: {id: "minecraft:tnt", count: 8, components: {"minecraft:item_model": "minecraft:resin_bricks", "minecraft:custom_name": {italic: 0b, text: "Lightning TNT", bold: 1b, color: "aqua"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "lightning"}}}}}]}}
+    chance: 0.15
+
+  6: # 8 dispensers, 8 Lightning TNT each
+    data: {Slot: 0b, id: "minecraft:dispenser", count: 8, components: {"minecraft:custom_name": {italic: 0b, text: "Lightning TNT Dispenser", bold: 1b, color: "aqua"}, "minecraft:container": [{slot: 0, item: {id: "minecraft:tnt", count: 8, components: {"minecraft:item_model": "minecraft:resin_bricks", "minecraft:custom_name": {italic: 0b, text: "Lightning TNT", bold: 1b, color: "aqua"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "lightning"}}}}}]}}
+    chance: 0.08
+
+  7: # 4 dispensers, 8 Cluster TNT each
+    data: {Slot: 0b, id: "minecraft:dispenser", count: 4, components: {"minecraft:custom_name": {italic: 0b, text: "Cluster TNT Dispenser", bold: 1b, color: "gold"}, "minecraft:container": [{slot: 0, item: {id: "minecraft:tnt", count: 8, components: {"minecraft:item_model": "minecraft:chiseled_resin_bricks", "minecraft:custom_name": {color: "gold", text: "Cluster TNT"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "cluster"}}}}}]}}
+    chance: 0.03
+
+    8: # 1 dispenser containing 4 Cluster TNT
+    data: {Slot: 0b, id: "minecraft:dispenser", count: 4, components: {"minecraft:custom_name": {italic: 0b, text: "Cluster TNT Dispenser", bold: 1b, color: "gold"}, "minecraft:container": [{slot: 0, item: {id: "minecraft:tnt", count: 8, components: {"minecraft:item_model": "minecraft:chiseled_resin_bricks", "minecraft:custom_name": {color: "gold", text: "Cluster TNT"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "cluster"}}}}}]}}
+    chance: 0.12
+
+  9: # 1 dispenser containing 4 Cluster TNT
+    data: {Slot: 0b, id: "minecraft:dispenser", count: 8, components: {"minecraft:custom_name": {italic: 0b, text: "Cluster TNT Dispenser", bold: 1b, color: "gold"}, "minecraft:container": [{slot: 0, item: {id: "minecraft:tnt", count: 8, components: {"minecraft:item_model": "minecraft:chiseled_resin_bricks", "minecraft:custom_name": {color: "gold", text: "Cluster TNT"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "cluster"}}}}}]}}
+    chance: 0.04
+
+  10: # 2 standalone Inferno TNT
+    data: {Slot: 0b, id: "minecraft:tnt", count: 2, components: {"minecraft:item_model": "minecraft:repeating_command_block", "minecraft:custom_name": {italic: 0b, text: "Inferno TNT", bold: 1b, color: "#FF9664"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "inferno"}}}}
+    chance: 0.02
+
+    11: # 2 standalone Inferno TNT
+    data: {Slot: 0b, id: "minecraft:tnt", count: 4, components: {"minecraft:item_model": "minecraft:repeating_command_block", "minecraft:custom_name": {italic: 0b, text: "Inferno TNT", bold: 1b, color: "#FF9664"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "inferno"}}}}
+    chance: 0.01
+
+  12: # 1 standalone DOOMSDAY TNT
+    data: {Slot: 0b, id: "minecraft:tnt", count: 1, components: {"minecraft:item_model": "minecraft:test_block", "minecraft:custom_name": {italic: 1b, text: "DOOMSDAY", bold: 1b, color: "dark_red"}, "minecraft:custom_data": {PublicBukkitValues: {"tomtegifts:tnttype": "doomsday"}}}}
+    chance: 0.01

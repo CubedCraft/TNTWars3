@@ -71,7 +71,7 @@ class PlayerDirectionalPlaceAssistBehaviour(user: TNTWarsPlayer) : PlayerBehavio
 
             bucket.amount = 144
             blockState.inventory.addItem(bucket)
-        }else {
+        } else if (blockState.customName() == null) {
                 while (tntToAdd > 0) {
                     val stackSize = min(tntToAdd, 64)
                     blockState.inventory.addItem(ItemStack(Material.TNT, stackSize))

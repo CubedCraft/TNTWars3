@@ -7,6 +7,8 @@ import com.jeroenvdg.tntwars.game.GameManager
 import com.jeroenvdg.tntwars.game.MatchEndReason
 import com.jeroenvdg.tntwars.game.Team
 import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.getOwnership
+import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.isGiftTnt
+import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.setGiftOwnership
 import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.removeOwnership
 import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.setOwnership
 import com.jeroenvdg.tntwars.listeners.WorldOwnershipManager.Companion.setTeam
@@ -40,7 +42,8 @@ import kotlin.math.round
 
 @Suppress("UnstableApiUsage")
 class TNTSpawnListener(val plugin: Plugin) : Listener {
-    private val primedTntOwnership = HashMap<BlockPosition, OwnershipData>()
+    private data class PendingTnt(val ownership: OwnershipData, val fromGift: Boolean)
+    private val primedTntOwnership = HashMap<BlockPosition, PendingTnt>()
 
     init {
         EventBus.onMatchEnded += ::handleMatchEnded
@@ -58,9 +61,9 @@ class TNTSpawnListener(val plugin: Plugin) : Listener {
             handleTNTDispense(event)
         }
         if (dispensedItem.type == Material.SULFUR_CUBE_BUCKET)
-        if (dispensedItem.type == Material.SAND) {
-            handleSandDispense(event)
-        }
+            if (dispensedItem.type == Material.SAND) {
+                handleSandDispense(event)
+            }
         if (dispensedItem.type == Material.TNT_MINECART) {
             handleTNTMinecartDispense(event)
         }
@@ -90,13 +93,18 @@ class TNTSpawnListener(val plugin: Plugin) : Listener {
         block.removeOwnership()
 
         val point = event.block.location.toCenterLocation().toBlock()
-        if (owner != null || team != null) primedTntOwnership[point] = OwnershipData(owner, team)
+        val fromGift = (event.primingEntity as? TNTPrimed)?.isGiftTnt() == true
+        if (fromGift || owner != null || team != null) {
+            primedTntOwnership[point] = PendingTnt(OwnershipData(owner, team), fromGift)
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
     private fun onEntitySpawn(event: EntitySpawnEvent) {
         val entity = event.entity
         if (entity !is TNTPrimed) return
+        // Gift replicas already have a fuse and ownership from the parent.
+        if (entity.isGiftTnt()) return
         val location = entity.location.toCenterLocation().toBlock()
 
         val map = GameManager.instance.activeMap
@@ -104,9 +112,9 @@ class TNTSpawnListener(val plugin: Plugin) : Listener {
             entity.fuseTicks = map.fuseTicks
         }
 
-        val ownership = primedTntOwnership.remove(location)
-
-        if (ownership != null) entity.setOwnership(ownership)
+        val pending = primedTntOwnership.remove(location) ?: return
+        if (pending.fromGift) entity.setGiftOwnership(pending.ownership)
+        else entity.setOwnership(pending.ownership)
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -136,6 +144,7 @@ class TNTSpawnListener(val plugin: Plugin) : Listener {
     private fun handleTNTDispense(event: BlockDispenseEvent) {
         val blockState = event.block.blockData
         val dispenser = event.block.state as? org.bukkit.block.Dispenser ?: return
+
         if (blockState !is Dispenser) return
 
         event.isCancelled = true
@@ -164,13 +173,13 @@ class TNTSpawnListener(val plugin: Plugin) : Listener {
         val newLoc = event.block.location.clone().add(0.5, 0.0, 0.5).add(blockState.facing.direction)
         val entity = newLoc.block.world.spawnEntity(newLoc, EntityType.TNT) as TNTPrimed
 
+        if (owner != null || team != null) entity.setOwnership(OwnershipData(owner, team))
+
         GiftPlugin.instance.tnt.manager.let { manager ->
             if (event.item.persistentDataContainer.get(manager.customTntKey, PersistentDataType.STRING) != null) {
                 manager.trackTNT(event.item.persistentDataContainer.get(manager.customTntKey, PersistentDataType.STRING)!!, entity)
             }
         }
-
-        if (owner != null || team != null) entity.setOwnership(OwnershipData(owner, team))
     }
 
     private fun handleSandDispense(event: BlockDispenseEvent) {

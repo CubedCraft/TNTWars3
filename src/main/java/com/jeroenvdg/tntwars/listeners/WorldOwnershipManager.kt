@@ -14,6 +14,7 @@ import org.bukkit.block.BlockFace
 import org.bukkit.entity.Entity
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.Player
+import org.bukkit.entity.TNTPrimed
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.HandlerList
@@ -57,7 +58,32 @@ class WorldOwnershipManager(private val activeMap: ActiveMap) : Listener {
 
         fun Entity.setOwner(player: Player) = setOwner(player.uniqueId.toString())
         fun Entity.getOwner() = getOwnership()?.owner
-        fun Entity.getOwnership() = managerFor(world)?.entityOwnership?.get(uniqueId)
+        fun Entity.getOwnership(): OwnershipData? {
+            val manager = managerFor(world) ?: return null
+            return manager.entityOwnership[uniqueId] ?: (this as? TNTPrimed)?.giftOwnership()
+        }
+
+        // Keep a snapshot on the TNT itself for callbacks after EntityRemoveFromWorldEvent.
+        private val giftTeamKey by lazy { NamespacedKey(TNTWars.instance, "gift_team") }
+        private val giftOwnerKey by lazy { NamespacedKey(TNTWars.instance, "gift_owner") }
+
+        fun TNTPrimed.isGiftTnt() = persistentDataContainer.has(giftTeamKey, PersistentDataType.STRING)
+
+        fun TNTPrimed.setGiftOwnership(ownership: OwnershipData?) {
+            val data = persistentDataContainer
+            data.set(giftTeamKey, PersistentDataType.STRING, ownership?.team?.name.orEmpty())
+            if (ownership?.owner != null) data.set(giftOwnerKey, PersistentDataType.STRING, ownership.owner)
+            else data.remove(giftOwnerKey)
+            if (ownership != null) setOwnership(ownership)
+        }
+
+        private fun TNTPrimed.giftOwnership(): OwnershipData? {
+            val data = persistentDataContainer
+            val teamName = data.get(giftTeamKey, PersistentDataType.STRING) ?: return null
+            val team = Team.entries.firstOrNull { it.name == teamName }
+            return OwnershipData(data.get(giftOwnerKey, PersistentDataType.STRING), team)
+        }
+
         fun Entity.setOwnership(ownership: OwnershipData) = managerFor(world)?.setEntityOwnership(this, ownership)
 
         fun Entity.getTeam() = getOwnership()?.team
