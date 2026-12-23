@@ -31,8 +31,10 @@ import org.bukkit.event.entity.CreatureSpawnEvent
 import org.bukkit.event.entity.EntityPlaceEvent
 import org.bukkit.event.entity.EntitySpawnEvent
 import org.bukkit.event.entity.ItemSpawnEvent
+import org.bukkit.persistence.PersistentDataType
 import org.bukkit.plugin.Plugin
 import org.bukkit.util.Vector
+import se.tomte.gift.GiftPlugin
 import kotlin.math.round
 
 
@@ -161,6 +163,12 @@ class TNTSpawnListener(val plugin: Plugin) : Listener {
 
         val newLoc = event.block.location.clone().add(0.5, 0.0, 0.5).add(blockState.facing.direction)
         val entity = newLoc.block.world.spawnEntity(newLoc, EntityType.TNT) as TNTPrimed
+
+        GiftPlugin.instance.tnt.manager.let { manager ->
+            if (event.item.persistentDataContainer.get(manager.customTntKey, PersistentDataType.STRING) != null) {
+                manager.trackTNT(event.item.persistentDataContainer.get(manager.customTntKey, PersistentDataType.STRING)!!, entity)
+            }
+        }
 
         if (owner != null || team != null) entity.setOwnership(OwnershipData(owner, team))
     }
