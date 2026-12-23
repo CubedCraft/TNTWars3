@@ -126,7 +126,7 @@ class TNTWars : JavaPlugin() {
         addCommand(TeamCommand())
         addCommand(BoosterCommand())
         addCommand(ReplayCommand())
-        addCommand(PumpkinCommand())
+        //addCommand(PumpkinCommand())
         addCommand(GiveBoosterCommand())
 
         Debug.log("Creating GUIs")

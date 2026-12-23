@@ -18,6 +18,11 @@ class GiftsSpawner {
         val protected = map.getMapData().regions.filter { it.type == RegionType.Protected || it.type == RegionType.Wall }
         val spawns = map.spawns.values.flatten()
 
+        // Any maps with grace period, gifts are excluded.
+        if (map.gracePeriodTicks > 0) return
+        if (map.gracePeriodActive) return
+
+
         for (team in listOf(Team.Red, Team.Blue)) {
             val region = map.teamRegions[team] ?: continue
             val min = region.minimumPoint

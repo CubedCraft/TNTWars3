@@ -122,6 +122,7 @@ class SettingsInterface : IPlayerGUI {
                 isEnabled = user.settings.music
             }
 
+
             val pane = makeItem(Material.GRAY_STAINED_GLASS_PANE) { named(" ") }
             for (i in 0 until 9) {
                 addItem(i + 18, pane)

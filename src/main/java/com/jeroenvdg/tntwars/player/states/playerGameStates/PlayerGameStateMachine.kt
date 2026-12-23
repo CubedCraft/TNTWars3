@@ -16,6 +16,7 @@ import com.jeroenvdg.tntwars.player.states.BasePlayerState
 import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.title.Title
 import org.bukkit.Material
+import org.bukkit.NamespacedKey
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.LeatherArmorMeta
 import org.bukkit.persistence.PersistentDataType
@@ -32,6 +33,9 @@ class PlayerGameStateMachine(user: TNTWarsPlayer) : BasePlayerState(user) {
     }
 
     fun applyArmor() {
+        player.inventory.setHelmet(ItemStack(Material.STICK).apply {
+            this.editMeta { it.itemModel = NamespacedKey("tomte", "red_hat") }
+        })
         player.inventory.setChestplate(createArmorItem(Material.LEATHER_CHESTPLATE))
         player.inventory.setLeggings(createArmorItem(Material.LEATHER_LEGGINGS))
         player.inventory.setBoots(createArmorItem(Material.LEATHER_BOOTS))

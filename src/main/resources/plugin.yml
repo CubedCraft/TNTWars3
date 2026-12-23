@@ -53,9 +53,6 @@ commands:
   replay:
     description: Open replay selector
     usage: /replay
-  pumpkin:
-    description: test
-    usage: /pumpkin
   givebooster:
     description: test
     usage: /givebooster [player]
